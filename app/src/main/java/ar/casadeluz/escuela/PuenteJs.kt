@@ -90,6 +90,28 @@ class PuenteJs(private val act: MainActivity) {
     @JavascriptInterface
     fun notificacionesPermitidas(): Boolean = Notificaciones.permitido(act)
 
+    /** La Agenda pasa su clave: con ella Android avisa lo de cada día y arma el calendario del celular. */
+    @JavascriptInterface
+    fun agendaRegistrar(clave: String?) {
+        val primera = AgendaEscuela.registrar(act.applicationContext, clave ?: "")
+        act.runOnUiThread { act.alRegistrarAgenda(primera) }
+    }
+
+    /** Agrega (o actualiza) el calendario "Escuela de Ministerio" en el celular. */
+    @JavascriptInterface
+    fun calendarioAgregar() {
+        act.runOnUiThread { act.agregarCalendario() }
+    }
+
+    /** Quita el calendario "Escuela de Ministerio" del celular. */
+    @JavascriptInterface
+    fun calendarioQuitar() {
+        act.runOnUiThread { act.quitarCalendario() }
+    }
+
+    @JavascriptInterface
+    fun calendarioActivo(): Boolean = Calendario.activo(act) && Calendario.permisoOk(act)
+
     @JavascriptInterface
     fun hayInternet(): Boolean {
         val cm = act.getSystemService(ConnectivityManager::class.java) ?: return false

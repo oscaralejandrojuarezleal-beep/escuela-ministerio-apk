@@ -50,6 +50,57 @@ class MainActivity : ComponentActivity() {
     private val pedirPermisoNotificaciones =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    private val pedirPermisoCalendario =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            if (Calendario.permisoOk(this)) sincronizarCalendario(true)
+            else aviso("Sin permiso no se puede agregar al calendario. Podés activarlo cuando quieras.")
+        }
+
+    /** La Agenda se registró: la primera vez se ofrece el calendario del celular. */
+    fun alRegistrarAgenda(primera: Boolean) {
+        if (Calendario.activo(this) && Calendario.permisoOk(this)) { sincronizarCalendario(false); return }
+        if (!Calendario.ofrecerUnaVez(this)) return
+        if (isFinishing || isDestroyed) return
+        android.app.AlertDialog.Builder(this)
+            .setTitle("📅 Agenda en tu calendario")
+            .setMessage("¿Querés ver la Agenda de la Escuela en el calendario del celular (Google Calendar)? Se mantiene sola y te avisa 1 hora antes. Lo podés quitar cuando quieras.")
+            .setPositiveButton("Sí, agregar") { _, _ -> agregarCalendario() }
+            .setNegativeButton("Ahora no", null)
+            .show()
+    }
+
+    /** Pide permiso (si hace falta) y carga/actualiza el calendario "Escuela de Ministerio". */
+    fun agregarCalendario() {
+        if (Calendario.permisoOk(this)) sincronizarCalendario(true)
+        else pedirPermisoCalendario.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
+    }
+
+    fun sincronizarCalendario(avisar: Boolean) {
+        kotlin.concurrent.thread(name = "calendario") {
+            try {
+                val eventos = AgendaEscuela.pedirEventos(this)
+                if (eventos == null) {
+                    if (avisar) runOnUiThread { aviso("Abrí la Agenda en la app y probá de nuevo.") }
+                    return@thread
+                }
+                val n = Calendario.sincronizar(this, eventos)
+                if (n >= 0) {
+                    Calendario.marcarActivo(this, true)
+                    if (avisar) runOnUiThread { aviso("Listo: " + n + " fechas en tu calendario \"Escuela de Ministerio\".") }
+                }
+            } catch (e: Exception) {
+                if (avisar) runOnUiThread { aviso("No se pudo actualizar el calendario. Revisá la conexión.") }
+            }
+        }
+    }
+
+    fun quitarCalendario() {
+        kotlin.concurrent.thread(name = "calendario") {
+            try { Calendario.quitar(this) } catch (e: Exception) { }
+            runOnUiThread { aviso("Se quitó el calendario \"Escuela de Ministerio\".") }
+        }
+    }
+
     /** Foto que saca la cámara cuando se elige "Cámara" al subir archivos. */
     private var fotoCamara: File? = null
 
@@ -135,6 +186,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         Notificaciones.crearCanal(this)
+        AgendaEscuela.programar(this)
 
         val contenedor = FrameLayout(this)
         contenedor.setBackgroundColor(Color.parseColor("#0C2866"))
