@@ -1,0 +1,5 @@
+// Pantallas guardadas: abre sin internet. Los datos los guarda la app en IndexedDB
+const V='pam-1',F=['./','app.css','qr.js','biblibros.js','motor.js','ui.js','para.js','fe.js','escuela.js','equipo.js','admin.js','tit.woff2','txt.woff2','icono.svg','manifest.webmanifest'];
+self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('pam-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.includes('/datos/')||u.pathname.includes('/b/'))return;e.respondWith(caches.open(V).then(async c=>{const g=await c.match(e.request,{ignoreSearch:true});const r=fetch(e.request).then(x=>{if(x.ok)c.put(e.request,x.clone());return x});if(g){r.catch(()=>{});return g}return r.catch(()=>c.match('./'))}))});
